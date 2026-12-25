@@ -18,6 +18,7 @@ import android.graphics.BitmapFactory
 import android.widget.Toast
 import id.maoneart.flow.R
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -613,8 +614,11 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         }
         val launched = appRepository.launchApp(app)
         if (launched && _isSearchActive.value) {
-            _isSearchActive.value = false
-            _searchQuery.value = ""
+            viewModelScope.launch {
+                delay(250L)
+                _isSearchActive.value = false
+                _searchQuery.value = ""
+            }
         }
         return launched
     }

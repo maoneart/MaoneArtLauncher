@@ -3,7 +3,7 @@
 > **Repository**: [https://github.com/maoneart/MaoneArtLauncher](https://github.com/maoneart/MaoneArtLauncher)  
 > **Workspace**: `/sdcard/www/MaoneArtLauncher`  
 > **Package**: `id.maoneart.flow`  
-> **Target Release APK**: `/sdcard/Download/MaoneArtFlow.apk` (v1.0.53)
+> **Target Release APK**: `/sdcard/Download/MaoneArtFlow.apk` (v1.0.54)
 
 ---
 
@@ -594,3 +594,17 @@
       2. Mengunci `AppRepository.fetchInstalledApps()` dengan `@Synchronized` dan menambahkan auto-scroll ke atas saat query pencarian berubah di `HomeScreen.kt`.
     - **Bumping Versi**:
       - `versionCode 54`, `versionName "1.0.53"`. Target APK siap diunduh ke `/sdcard/Download/MaoneArtFlow.apk`.
+- **25 Des 2026**:
+  - **Perbaikan Aplikasi Mental / Balik ke Launcher Saat Dibuka (Release v1.0.54)**:
+    - **Root Cause**:
+      1. `Thread.setDefaultUncaughtExceptionHandler` di `MaoneArtFlowApp.kt` sebelumnya memanggil `startActivity(MainActivity)` dengan `FLAG_ACTIVITY_NEW_TASK | FLAG_ACTIVITY_CLEAR_TASK`. Setiap kali terjadi exception di proses launcher (termasuk background/transisi), launcher langsung membajak layar foreground dan memaksa aplikasi yang baru dibuka (Browser, dll.) mental balik ke Home.
+      2. `AppRepository.launchApp()` sebelumnya langsung memakai `applicationContext.startActivity()` dengan `ComponentName` mentah, bukan API resmi `LauncherApps.startMainActivity()` untuk Android 14/15 (One UI).
+      3. `MainActivity` di `AndroidManifest.xml` belum menyertakan `clearTaskOnLaunch="true"`, `excludeFromRecents="true"`, `resumeWhilePausing="true"`, dan `configChanges` lengkap (`smallestScreenSize|uiMode|density`).
+      4. `HomeViewModel.launchApp()` langsung mengubah `_isSearchActive = false` pada frame yang sama saat aplikasi dibuka sehingga `AnimatedVisibility` membongkar `SafeSearchEditText` dan berebut fokus jendela/IME saat transisi.
+    - **Solusi**:
+      1. Menghapus paksa `startActivity(MainActivity)` dari `UncaughtExceptionHandler` di `MaoneArtFlowApp.kt` (hanya mencatat log crash & terminate bersih tanpa membajak aplikasi foreground).
+      2. Meng-upgrade `AppRepository.launchApp()` menggunakan `LauncherApps.startMainActivity()` sebagai jalur utama dengan fallback `getLaunchIntentForPackage` dan explicit `ComponentName`.
+      3. Melengkapi atribut Home Launcher standar di `AndroidManifest.xml` (`clearTaskOnLaunch`, `excludeFromRecents`, `resumeWhilePausing`, full `configChanges`).
+      4. Menunda reset state pencarian 250ms di `HomeViewModel.launchApp()` agar transisi ke aplikasi target mulus tanpa rebutan fokus.
+    - **Bumping Versi**:
+      - `versionCode 55`, `versionName "1.0.54"`. Target APK siap diunduh ke `/sdcard/Download/MaoneArtFlow.apk`.

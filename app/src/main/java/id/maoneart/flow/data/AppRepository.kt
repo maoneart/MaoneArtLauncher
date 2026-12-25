@@ -6,6 +6,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.ApplicationInfo
+import android.content.pm.LauncherApps
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.drawable.Drawable
@@ -14,6 +15,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.core.graphics.drawable.toBitmap
 import android.net.Uri
 import android.os.Build
+import android.os.Process
 import android.provider.Settings
 import androidx.core.content.ContextCompat
 import id.maoneart.flow.model.AppInfo
@@ -275,7 +277,30 @@ class AppRepository(private val context: Context) {
     }
 
     fun launchApp(app: AppInfo): Boolean {
-        // 1. Try launching with explicit ComponentName (accurate for apps with multiple launcher activities)
+        // 1. Official Android LauncherApps API (handles BAL on Android 14/15, activity-alias, & clean task transitions)
+        if (app.activityName.isNotBlank()) {
+            try {
+                val launcherApps = context.getSystemService(Context.LAUNCHER_APPS_SERVICE) as? LauncherApps
+                val component = ComponentName(app.packageName, app.activityName)
+                if (launcherApps != null) {
+                    launcherApps.startMainActivity(component, Process.myUserHandle(), null, null)
+                    return true
+                }
+            } catch (_: Throwable) {}
+        }
+
+        // 2. Fallback to standard package launcher intent (preferred over raw ComponentName for alias safety)
+        try {
+            val intent = packageManager.getLaunchIntentForPackage(app.packageName)?.apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED)
+            }
+            if (intent != null) {
+                context.startActivity(intent)
+                return true
+            }
+        } catch (_: Throwable) {}
+
+        // 3. Final fallback with explicit ComponentName
         if (app.activityName.isNotBlank()) {
             try {
                 val component = ComponentName(app.packageName, app.activityName)
@@ -289,20 +314,7 @@ class AppRepository(private val context: Context) {
             } catch (_: Throwable) {}
         }
 
-        // 2. Fallback to package launcher intent
-        return try {
-            val intent = packageManager.getLaunchIntentForPackage(app.packageName)?.apply {
-                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED)
-            }
-            if (intent != null) {
-                context.startActivity(intent)
-                true
-            } else {
-                false
-            }
-        } catch (_: Throwable) {
-            false
-        }
+        return false
     }
 
     fun openAppDetails(packageName: String) {

@@ -1,7 +1,6 @@
 package id.maoneart.flow
 
 import android.app.Application
-import android.content.Intent
 import id.maoneart.flow.data.AppRepository
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -32,11 +31,10 @@ class MaoneArtFlowApp : Application() {
             } catch (_: Throwable) {}
 
             try {
-                // Gracefully re-launch MainActivity without showing system crash dialog
-                val intent = Intent(this, MainActivity::class.java).apply {
-                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
-                }
-                startActivity(intent)
+                // Terminate cleanly WITHOUT forcing MainActivity to foreground.
+                // Forcing startActivity(MainActivity) here hijacks foreground apps (browser, etc.)
+                // and makes them bounce back ("mental") to the launcher whenever a background crash occurs.
+                // Android OS automatically restarts the default Home Launcher safely when needed.
                 android.os.Process.killProcess(android.os.Process.myPid())
                 System.exit(10)
             } catch (_: Throwable) {
